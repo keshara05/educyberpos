@@ -7,6 +7,7 @@ import {
   Plus,
   Search,
   Smartphone,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -50,7 +51,7 @@ export function InventoryPage({
 
   const { data: products = [] } = useProductsQuery();
   const { data: serials = [] } = useProductSerialsQuery();
-  const { grnStockInMutation } = useErpMutations();
+  const { grnStockInMutation, deleteProductMutation } = useErpMutations();
 
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
@@ -66,6 +67,7 @@ export function InventoryPage({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
+      if (!p.is_active) return false;
       if (activeUnit !== 'COMBINED' && p.business_unit !== activeUnit) return false;
       if (
         onlyLowStock &&
@@ -149,6 +151,25 @@ export function InventoryPage({
         kind: 'error',
         title: 'GRN Stock-In failed',
         description: err instanceof Error ? err.message : 'Check duplicate IMEI',
+      });
+    }
+  };
+
+  const handleDeleteProduct = async (product: Product) => {
+    try {
+      const res = await deleteProductMutation.mutateAsync(product.id);
+      notifyToast({
+        kind: 'info',
+        title: res.archived ? `Archived ${product.name}` : `Removed ${product.name}`,
+        description: res.archived
+          ? 'Product is linked to past invoices, so it was archived instead of deleted.'
+          : undefined,
+      });
+    } catch (err) {
+      notifyToast({
+        kind: 'error',
+        title: 'Could not remove product',
+        description: err instanceof Error ? err.message : 'Unexpected error',
       });
     }
   };
@@ -342,6 +363,15 @@ export function InventoryPage({
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteProduct(p)}
+                          title="Delete / Archive Product"
+                          className="text-muted-foreground hover:bg-red-500/15 hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -351,7 +381,21 @@ export function InventoryPage({
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-muted-foreground">
                     <Boxes className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                    No matching inventory items.
+                    <p>
+                      {search
+                        ? 'No matching inventory items.'
+                        : 'No products or services added yet.'}
+                    </p>
+                    {!search && (
+                      <Button
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => setQuickAddProductOpen(true)}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add First Product / Service (F2)
+                      </Button>
+                    )}
                   </td>
                 </tr>
               )}
@@ -451,32 +495,39 @@ export function InventoryPage({
             </DrawerDescription>
           </DrawerHeader>
           <div className="space-y-2">
-            {drawerSerials.map((s) => (
-              <div
-                key={s.id}
-                className="flex items-center justify-between rounded-lg border border-border bg-elevated/50 px-3 py-2.5"
-              >
-                <div>
-                  <p className="font-mono text-xs font-semibold text-foreground">
-                    {s.serial_no}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Added {formatDateSL(s.created_at)}
-                  </p>
-                </div>
-                <Badge
-                  variant={
-                    s.status === 'IN_STOCK'
-                      ? 'success'
-                      : s.status === 'SOLD'
-                      ? 'secondary'
-                      : 'warning'
-                  }
-                >
-                  {s.status}
-                </Badge>
+            {drawerSerials.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-border p-6 text-center text-xs text-muted-foreground">
+                No IMEI or serial numbers registered for this product yet. Use the GRN button to
+                add serial numbers.
               </div>
-            ))}
+            ) : (
+              drawerSerials.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between rounded-lg border border-border bg-elevated/50 px-3 py-2.5"
+                >
+                  <div>
+                    <p className="font-mono text-xs font-semibold text-foreground">
+                      {s.serial_no}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      Added {formatDateSL(s.created_at)}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      s.status === 'IN_STOCK'
+                        ? 'success'
+                        : s.status === 'SOLD'
+                        ? 'secondary'
+                        : 'warning'
+                    }
+                  >
+                    {s.status}
+                  </Badge>
+                </div>
+              ))
+            )}
           </div>
         </DrawerContent>
       </Drawer>

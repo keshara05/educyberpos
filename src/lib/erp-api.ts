@@ -1,7 +1,6 @@
 import {
-  createInitialDemoState,
   loadDemoState,
-  resetDemoState,
+  clearDemoState,
   saveDemoState,
 } from './demo-db';
 import {
@@ -26,6 +25,7 @@ import type {
   SaleWithItems,
   Wallet,
   WalletTopup,
+  WalletType,
 } from '@/types/erp';
 
 function createId(prefix: string): string {
@@ -45,18 +45,9 @@ export const erpApi = {
     return isSupabaseConfigured;
   },
 
-  async resetDemo(): Promise<void> {
+  async clearAllLocalData(): Promise<void> {
     if (!isSupabaseConfigured) {
-      resetDemoState();
-    }
-  },
-
-  async ensureSeededDemo(): Promise<void> {
-    if (!isSupabaseConfigured) {
-      const existing = loadDemoState();
-      if (!existing.products.length) {
-        saveDemoState(createInitialDemoState());
-      }
+      clearDemoState();
     }
   },
 
@@ -79,27 +70,128 @@ export const erpApi = {
   },
 
   async createProduct(
-    input: Omit<Product, 'id' | 'created_at' | 'is_active'> & { is_active?: boolean }
+    input: Omit<Product, 'id' | 'created_at' | 'is_active'> & {
+      is_active?: boolean;
+      serialNos?: string[];
+    }
   ): Promise<Product> {
+    const { serialNos = [], ...productFields } = input;
+    const cleanSerials = Array.from(
+      new Set(serialNos.map((s) => s.trim()).filter((s) => s.length > 0))
+    );
+    const effectiveStockQty =
+      productFields.item_type === 'SERVICE'
+        ? 0
+        : productFields.has_serial && cleanSerials.length > 0
+        ? cleanSerials.length
+        : productFields.stock_qty;
+
     if (isSupabaseConfigured) {
-      const { data, error } = await getClient()
+      const client = getClient();
+      const { data, error } = await client
         .from('products')
-        .insert({ ...input, is_active: input.is_active ?? true })
+        .insert({
+          ...productFields,
+          stock_qty: effectiveStockQty,
+          is_active: productFields.is_active ?? true,
+        })
         .select()
         .single();
       if (error) throw error;
-      return data as Product;
+      const created = data as Product;
+
+      if (created.has_serial && cleanSerials.length > 0) {
+        const rows = cleanSerials.map((serial_no) => ({
+          product_id: created.id,
+          serial_no,
+          status: 'IN_STOCK',
+        }));
+        const { error: serErr } = await client.from('product_serials').insert(rows);
+        if (serErr) throw serErr;
+      }
+
+      return created;
     }
+
     const db = loadDemoState();
+    if (
+      productFields.barcode &&
+      db.products.some(
+        (p) => p.is_active && p.barcode?.toLowerCase() === productFields.barcode?.toLowerCase()
+      )
+    ) {
+      throw new Error(`Duplicate barcode detected: ${productFields.barcode}`);
+    }
+    if (productFields.has_serial && cleanSerials.length > 0) {
+      for (const sn of cleanSerials) {
+        if (db.productSerials.some((s) => s.serial_no.toLowerCase() === sn.toLowerCase())) {
+          throw new Error(`Duplicate serial / IMEI detected: ${sn}`);
+        }
+      }
+    }
+
+    const now = new Date().toISOString();
     const created: Product = {
-      ...input,
+      ...productFields,
+      stock_qty: effectiveStockQty,
       id: createId('prod'),
-      is_active: input.is_active ?? true,
-      created_at: new Date().toISOString(),
+      is_active: productFields.is_active ?? true,
+      created_at: now,
     };
     db.products.unshift(created);
+
+    if (created.has_serial && cleanSerials.length > 0) {
+      for (const sn of cleanSerials) {
+        db.productSerials.unshift({
+          id: createId('ser'),
+          product_id: created.id,
+          serial_no: sn,
+          status: 'IN_STOCK',
+          sale_id: null,
+          created_at: now,
+        });
+      }
+    }
+
     saveDemoState(db);
     return created;
+  },
+
+  async deleteProduct(id: string): Promise<{ archived: boolean }> {
+    if (isSupabaseConfigured) {
+      const client = getClient();
+      const [{ data: saleRef }, { data: repairRef }] = await Promise.all([
+        client.from('sale_items').select('id').eq('product_id', id).limit(1),
+        client.from('repair_parts').select('id').eq('product_id', id).limit(1),
+      ]);
+      const isReferenced = (saleRef?.length ?? 0) > 0 || (repairRef?.length ?? 0) > 0;
+      if (isReferenced) {
+        const { error } = await client.from('products').update({ is_active: false }).eq('id', id);
+        if (error) throw error;
+        return { archived: true };
+      }
+      const { error } = await client.from('products').delete().eq('id', id);
+      if (error) throw error;
+      return { archived: false };
+    }
+
+    const db = loadDemoState();
+    const idx = db.products.findIndex((p) => p.id === id);
+    if (idx === -1) throw new Error('Product not found');
+    const isReferenced =
+      db.sales.some((sale) => sale.items.some((item) => item.product_id === id)) ||
+      db.repairParts.some((rp) => rp.product_id === id);
+
+    if (isReferenced) {
+      db.products[idx] = { ...db.products[idx], is_active: false };
+      saveDemoState(db);
+      return { archived: true };
+    }
+
+    db.products = db.products.filter((p) => p.id !== id);
+    db.productSerials = db.productSerials.filter((s) => s.product_id !== id);
+    saveDemoState(db);
+    return { archived: false };
   },
 
   async updateProduct(id: string, patch: Partial<Product>): Promise<Product> {
@@ -243,6 +335,112 @@ export const erpApi = {
       }));
     }
     return loadDemoState().walletTopups;
+  },
+
+  async createWallet(input: {
+    provider_name: string;
+    wallet_type: WalletType;
+    current_balance: number;
+    commission_percent: number;
+  }): Promise<Wallet> {
+    const providerName = input.provider_name.trim();
+    if (!providerName) throw new Error('Provider name is required');
+    const openingBalance = roundCurrency(Math.max(0, input.current_balance));
+    const commission =
+      input.wallet_type === 'BILL_PAY'
+        ? 0
+        : roundCurrency(Math.max(0, Math.min(100, input.commission_percent)));
+
+    if (isSupabaseConfigured) {
+      const client = getClient();
+      const { data, error } = await client
+        .from('wallets')
+        .insert({
+          provider_name: providerName,
+          wallet_type: input.wallet_type,
+          current_balance: openingBalance,
+          commission_percent: commission,
+        })
+        .select()
+        .single();
+      if (error) throw error;
+      const created = {
+        ...(data as Wallet),
+        current_balance: Number(data.current_balance),
+        commission_percent: Number(data.commission_percent),
+      };
+
+      if (openingBalance > 0) {
+        const { error: logErr } = await client.from('wallet_topups').insert({
+          wallet_id: created.id,
+          amount: openingBalance,
+          notes: 'Opening Float Balance',
+        });
+        if (logErr) throw logErr;
+      }
+      return created;
+    }
+
+    const db = loadDemoState();
+    if (
+      db.wallets.some(
+        (w) =>
+          w.wallet_type === input.wallet_type &&
+          w.provider_name.toLowerCase() === providerName.toLowerCase()
+      )
+    ) {
+      throw new Error(`Wallet "${providerName}" already exists for ${input.wallet_type}`);
+    }
+
+    const now = new Date().toISOString();
+    const created: Wallet = {
+      id: createId('wal'),
+      provider_name: providerName,
+      wallet_type: input.wallet_type,
+      current_balance: openingBalance,
+      commission_percent: commission,
+      updated_at: now,
+    };
+    db.wallets.push(created);
+
+    if (openingBalance > 0) {
+      db.walletTopups.unshift({
+        id: createId('top'),
+        wallet_id: created.id,
+        amount: openingBalance,
+        notes: 'Opening Float Balance',
+        created_at: now,
+      });
+    }
+
+    saveDemoState(db);
+    return created;
+  },
+
+  async deleteWallet(id: string): Promise<void> {
+    if (isSupabaseConfigured) {
+      const client = getClient();
+      const { data: refs } = await client
+        .from('sale_items')
+        .select('id')
+        .eq('wallet_id', id)
+        .limit(1);
+      if ((refs?.length ?? 0) > 0) {
+        throw new Error('Cannot delete a wallet that has recorded invoice transactions.');
+      }
+      const { error } = await client.from('wallets').delete().eq('id', id);
+      if (error) throw error;
+      return;
+    }
+
+    const db = loadDemoState();
+    const hasSales = db.sales.some((s) => s.items.some((item) => item.wallet_id === id));
+    if (hasSales) {
+      throw new Error('Cannot delete a wallet that has recorded invoice transactions.');
+    }
+    db.wallets = db.wallets.filter((w) => w.id !== id);
+    db.walletTopups = db.walletTopups.filter((t) => t.wallet_id !== id);
+    saveDemoState(db);
   },
 
   async topupWallet(params: {

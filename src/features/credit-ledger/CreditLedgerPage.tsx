@@ -272,27 +272,33 @@ export function CreditLedgerPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border">
-              {settlements.map((s) => {
-                const cust = customers.find((c) => c.id === s.customer_id);
-                return (
-                  <div key={s.id} className="flex items-center justify-between px-5 py-3 text-xs">
-                    <div>
-                      <p className="font-semibold text-foreground">
-                        {cust?.name ?? 'Customer'}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {s.payment_method} • {s.notes || 'Credit payment'}
-                      </p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {formatDateTimeSL(s.created_at)}
-                      </p>
+              {settlements.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  No credit settlements recorded yet.
+                </p>
+              ) : (
+                settlements.map((s) => {
+                  const cust = customers.find((c) => c.id === s.customer_id);
+                  return (
+                    <div key={s.id} className="flex items-center justify-between px-5 py-3 text-xs">
+                      <div>
+                        <p className="font-semibold text-foreground">
+                          {cust?.name ?? 'Customer'}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {s.payment_method} • {s.notes || 'Credit payment'}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {formatDateTimeSL(s.created_at)}
+                        </p>
+                      </div>
+                      <span className="font-mono font-bold text-emerald-400 tabular-nums">
+                        +{formatLKR(s.amount)}
+                      </span>
                     </div>
-                    <span className="font-mono font-bold text-emerald-400 tabular-nums">
-                      +{formatLKR(s.amount)}
-                    </span>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </CardContent>
         </Card>

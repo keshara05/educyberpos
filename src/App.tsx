@@ -25,7 +25,6 @@ import {
   useSalesQuery,
   useSupabaseRealtimeSync,
 } from '@/hooks/useErpData';
-import { erpApi } from '@/lib/erp-api';
 import { UNIT_ACCENTS, useBusinessStore } from '@/store/useBusinessStore';
 import { useCartStore } from '@/store/useCartStore';
 import type { Product } from '@/types/erp';
@@ -63,10 +62,6 @@ function AppShell() {
 
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [receiptTarget, setReceiptTarget] = useState<PrintableReceiptTarget>(null);
-
-  useEffect(() => {
-    void erpApi.ensureSeededDemo();
-  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -152,7 +147,7 @@ function AppShell() {
   const lowStockCount = useMemo(
     () =>
       products.filter(
-        (p) => p.item_type === 'PHYSICAL' && p.stock_qty <= p.min_stock_alert
+        (p) => p.is_active && p.item_type === 'PHYSICAL' && p.stock_qty <= p.min_stock_alert
       ).length,
     [products]
   );

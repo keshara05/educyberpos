@@ -188,6 +188,7 @@ export function DashboardPage({
     () =>
       products.filter(
         (p) =>
+          p.is_active &&
           p.item_type === 'PHYSICAL' &&
           p.stock_qty <= p.min_stock_alert &&
           (activeUnit === 'COMBINED' || p.business_unit === activeUnit)
@@ -307,40 +308,46 @@ export function DashboardPage({
             </CardTitle>
           </CardHeader>
           <CardContent className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={metrics.chartData}>
-                <defs>
-                  <linearGradient id="eduGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="cybGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#06B6D4" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
-                <XAxis dataKey="day" stroke="#94A3B8" fontSize={11} />
-                <YAxis stroke="#94A3B8" fontSize={11} />
-                <Tooltip content={<DarkChartTooltip />} />
-                <Area
-                  type="monotone"
-                  dataKey="eduflexProfit"
-                  name="Eduflex Profit"
-                  stroke="#10B981"
-                  strokeWidth={2}
-                  fill="url(#eduGrad)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="cybercoreProfit"
-                  name="Cybercore Profit"
-                  stroke="#06B6D4"
-                  strokeWidth={2}
-                  fill="url(#cybGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            {sales.length === 0 ? (
+              <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-border text-center text-xs text-muted-foreground px-4">
+                No sales recorded yet. Profit trends will appear after your first invoice.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={metrics.chartData}>
+                  <defs>
+                    <linearGradient id="eduGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="cybGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.35} />
+                      <stop offset="95%" stopColor="#06B6D4" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.12)" />
+                  <XAxis dataKey="day" stroke="#94A3B8" fontSize={11} />
+                  <YAxis stroke="#94A3B8" fontSize={11} />
+                  <Tooltip content={<DarkChartTooltip />} />
+                  <Area
+                    type="monotone"
+                    dataKey="eduflexProfit"
+                    name="Eduflex Profit"
+                    stroke="#10B981"
+                    strokeWidth={2}
+                    fill="url(#eduGrad)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="cybercoreProfit"
+                    name="Cybercore Profit"
+                    stroke="#06B6D4"
+                    strokeWidth={2}
+                    fill="url(#cybGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
@@ -376,43 +383,49 @@ export function DashboardPage({
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border">
-              {sales.slice(0, 6).map((sale) => (
-                <div
-                  key={sale.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs hover:bg-elevated/40"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-foreground">
-                        {sale.invoice_no}
-                      </span>
-                      <Badge variant="outline">{sale.payment_method}</Badge>
-                    </div>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {sale.customer_name ?? 'Walk-in'} • {sale.items.length} item(s) •{' '}
-                      {formatDateTimeSL(sale.created_at)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-right">
-                      <p className="font-mono font-bold tabular-nums">
-                        {formatLKR(sale.total_amount)}
-                      </p>
-                      <p className="font-mono text-[11px] text-emerald-400 tabular-nums">
-                        Profit: {formatLKR(sale.total_profit)}
+              {sales.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  No invoices recorded yet. Open POS [F1] to ring up your first sale.
+                </p>
+              ) : (
+                sales.slice(0, 6).map((sale) => (
+                  <div
+                    key={sale.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs hover:bg-elevated/40"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-foreground">
+                          {sale.invoice_no}
+                        </span>
+                        <Badge variant="outline">{sale.payment_method}</Badge>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {sale.customer_name ?? 'Walk-in'} • {sale.items.length} item(s) •{' '}
+                        {formatDateTimeSL(sale.created_at)}
                       </p>
                     </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Print Thermal Receipt"
-                      onClick={() => onPrintSale(sale)}
-                    >
-                      <Printer className="h-4 w-4" />
-                    </Button>
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-mono font-bold tabular-nums">
+                          {formatLKR(sale.total_amount)}
+                        </p>
+                        <p className="font-mono text-[11px] text-emerald-400 tabular-nums">
+                          Profit: {formatLKR(sale.total_profit)}
+                        </p>
+                      </div>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        title="Print Thermal Receipt"
+                        onClick={() => onPrintSale(sale)}
+                      >
+                        <Printer className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </CardContent>
         </Card>
@@ -472,7 +485,9 @@ export function DashboardPage({
 
             {lowWallets.length === 0 && lowStockItems.length === 0 && (
               <p className="py-6 text-center text-muted-foreground">
-                All stock & float levels are healthy.
+                {products.length === 0 && wallets.length === 0
+                  ? 'Fresh workspace ready. Add products or float wallets to get started.'
+                  : 'All stock & float levels are healthy.'}
               </p>
             )}
           </CardContent>

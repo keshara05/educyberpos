@@ -53,7 +53,7 @@ export function ExpensesPage() {
   const { createExpenseMutation, deleteExpenseMutation } = useErpMutations();
 
   const todayISO = getColomboTodayISO();
-  const [openingCashFloat, setOpeningCashFloat] = useState('5000');
+  const [openingCashFloat, setOpeningCashFloat] = useState('0');
   const [countedCash, setCountedCash] = useState('');
 
   const {
@@ -251,48 +251,54 @@ export function ExpensesPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="divide-y divide-border">
-              {filteredExpenses.map((ex) => (
-                <div
-                  key={ex.id}
-                  className="flex items-center justify-between px-5 py-3 text-xs hover:bg-elevated/40"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant={
-                          ex.business_unit === 'EDUFLEX'
-                            ? 'success'
-                            : ex.business_unit === 'CYBERCORE'
-                            ? 'cyber'
-                            : 'secondary'
-                        }
-                      >
-                        {ex.business_unit}
-                      </Badge>
-                      <span className="font-semibold text-foreground">{ex.category}</span>
-                      <span className="text-muted-foreground">
-                        {formatDateSL(ex.expense_date)}
-                      </span>
+              {filteredExpenses.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">
+                  No expenses recorded yet.
+                </p>
+              ) : (
+                filteredExpenses.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="flex items-center justify-between px-5 py-3 text-xs hover:bg-elevated/40"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          variant={
+                            ex.business_unit === 'EDUFLEX'
+                              ? 'success'
+                              : ex.business_unit === 'CYBERCORE'
+                              ? 'cyber'
+                              : 'secondary'
+                          }
+                        >
+                          {ex.business_unit}
+                        </Badge>
+                        <span className="font-semibold text-foreground">{ex.category}</span>
+                        <span className="text-muted-foreground">
+                          {formatDateSL(ex.expense_date)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {ex.description || 'No description'}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {ex.description || 'No description'}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-red-400 tabular-nums">
-                      -{formatLKR(ex.amount)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteExpenseMutation.mutate(ex.id)}
-                      className="rounded p-1 text-muted-foreground hover:bg-red-500/15 hover:text-red-400"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono font-bold text-red-400 tabular-nums">
+                        -{formatLKR(ex.amount)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => deleteExpenseMutation.mutate(ex.id)}
+                        className="rounded p-1 text-muted-foreground hover:bg-red-500/15 hover:text-red-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </CardContent>
         </Card>

@@ -138,6 +138,7 @@ export function CommandPalette({
 
     if (q.length > 0) {
       for (const prod of products) {
+        if (!prod.is_active) continue;
         if (
           prod.name.toLowerCase().includes(q) ||
           (prod.barcode && prod.barcode.toLowerCase().includes(q)) ||

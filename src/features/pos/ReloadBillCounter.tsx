@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select';
 import { formatLKR } from '@/lib/formatters';
 import { calculateBillPayLine, calculateReloadLine } from '@/lib/profit-calc';
+import { useBusinessStore } from '@/store/useBusinessStore';
 import { useCartStore } from '@/store/useCartStore';
 import { notifyToast } from '@/components/ui/toast-banner';
 import type { Customer, Wallet } from '@/types/erp';
@@ -30,6 +31,7 @@ export function ReloadBillCounter({
   selectedCustomer: Customer | null;
   phoneInputRef: RefObject<HTMLInputElement>;
 }) {
+  const setActiveRoute = useBusinessStore((s) => s.setActiveRoute);
   const addReloadLine = useCartStore((s) => s.addReloadLine);
   const addBillPayLine = useCartStore((s) => s.addBillPayLine);
 
@@ -54,7 +56,11 @@ export function ReloadBillCounter({
   const [saveNickname, setSaveNickname] = useState('');
 
   useEffect(() => {
-    if (!selectedWalletId && reloadWallets.length > 0) {
+    if (reloadWallets.length === 0) {
+      if (selectedWalletId) setSelectedWalletId('');
+      return;
+    }
+    if (!reloadWallets.some((w) => w.id === selectedWalletId)) {
       setSelectedWalletId(reloadWallets[0].id);
     }
   }, [reloadWallets, selectedWalletId]);
@@ -193,6 +199,20 @@ export function ReloadBillCounter({
         </TabsList>
 
         <TabsContent value="RELOAD" className="flex-1 space-y-3">
+          {reloadWallets.length === 0 && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px]">
+              <span className="text-muted-foreground">No reload wallets added yet.</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveRoute('wallets')}
+                className="h-7 px-2.5 text-[11px]"
+              >
+                Add Wallet
+              </Button>
+            </div>
+          )}
           <form onSubmit={handleAddReload} className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -285,6 +305,20 @@ export function ReloadBillCounter({
         </TabsContent>
 
         <TabsContent value="BILL_PAY" className="flex-1 space-y-2.5">
+          {!billWallet && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px]">
+              <span className="text-muted-foreground">No Utility Float wallet added yet.</span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setActiveRoute('wallets')}
+                className="h-7 px-2.5 text-[11px]"
+              >
+                Add Utility Wallet
+              </Button>
+            </div>
+          )}
           {selectedCustomer && selectedCustomer.saved_utility_accounts.length > 0 && (
             <div className="rounded-lg border border-border bg-elevated/40 p-2">
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1.5">

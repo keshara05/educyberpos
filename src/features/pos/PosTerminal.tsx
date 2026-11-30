@@ -60,6 +60,7 @@ export function PosTerminal({
   const posFocusNonce = useBusinessStore((s) => s.posFocusNonce);
   const checkoutModalOpen = useBusinessStore((s) => s.checkoutModalOpen);
   const setCheckoutModalOpen = useBusinessStore((s) => s.setCheckoutModalOpen);
+  const setQuickAddProductOpen = useBusinessStore((s) => s.setQuickAddProductOpen);
 
   const items = useCartStore((s) => s.items);
   const selectedCustomerId = useCartStore((s) => s.selectedCustomerId);
@@ -408,7 +409,28 @@ export function PosTerminal({
 
         {/* Product Tiles */}
         <div className="mt-2.5 grid flex-1 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2 content-start">
-          {filteredProducts.map((product) => {
+          {filteredProducts.length === 0 ? (
+            <div className="col-span-full flex flex-col items-center justify-center rounded-xl border border-dashed border-border p-8 text-center">
+              <ShoppingBag className="mb-2 h-7 w-7 text-muted-foreground/40" strokeWidth={1.5} />
+              <p className="text-xs font-medium text-muted-foreground">
+                {physicalProducts.length === 0
+                  ? 'No products added yet. Add your inventory items to start selling.'
+                  : 'No products match the current search or filter.'}
+              </p>
+              {physicalProducts.length === 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => setQuickAddProductOpen(true)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add First Product (F2)
+                </Button>
+              )}
+            </div>
+          ) : (
+            filteredProducts.map((product) => {
             const isEdu = product.business_unit === 'EDUFLEX';
             const outOfStock = product.stock_qty <= 0;
             const lowStock =
@@ -459,10 +481,11 @@ export function PosTerminal({
                   >
                     {outOfStock ? 'Out' : `Qty: ${product.stock_qty}`}
                   </span>
-                </div>
-              </motion.button>
-            );
-          })}
+                  </div>
+                </motion.button>
+              );
+            })
+          )}
         </div>
       </div>
 

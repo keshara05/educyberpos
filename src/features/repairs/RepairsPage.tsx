@@ -244,6 +244,11 @@ export function RepairsPage({
               </div>
 
               <div className="flex-1 space-y-2.5 overflow-y-auto">
+                {jobsInStage.length === 0 && (
+                  <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-border/70 text-[11px] text-muted-foreground">
+                    No jobs
+                  </div>
+                )}
                 {jobsInStage.map((job) => {
                   const fin = calculateRepairFinancials({
                     partsCost: job.parts_cost,
@@ -427,10 +432,21 @@ export function RepairsPage({
                       className="font-mono"
                     />
                   </div>
-                  <Button type="submit" size="sm" disabled={addRepairPartMutation.isPending}>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={
+                      addRepairPartMutation.isPending || sparePartsCatalog.length === 0
+                    }
+                  >
                     <Plus className="h-3.5 w-3.5" />
                     Attach Spare Part & Deduct Inventory
                   </Button>
+                  {sparePartsCatalog.length === 0 && (
+                    <p className="text-[11px] text-muted-foreground">
+                      No Cybercore physical spare parts in stock yet. Add parts in Inventory.
+                    </p>
+                  )}
 
                   {linkedPartsForSelected.length > 0 && (
                     <div className="space-y-1.5 pt-2 border-t border-border">

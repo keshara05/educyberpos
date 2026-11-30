@@ -44,11 +44,11 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-anon-key
 ```
 
-> **No Supabase?** The app runs in **Demo Mode** automatically with realistic Sri Lankan sample data stored in `localStorage`. No config needed.
+> **No Supabase?** The app runs in **Local Storage** mode automatically, starting completely clean so you can enter your own products, wallets, customers, repairs, and expenses right away in `localStorage`. No config needed.
 
 ### 3. Run the database schema (if using Supabase)
 
-Execute `supabase/schema.sql` then `supabase/seed.sql` in your Supabase SQL editor.
+Execute `supabase/schema.sql` in your Supabase SQL editor (and optionally `supabase/seed.sql` only if you want sample test records).
 
 ### 4. Start the dev server
 

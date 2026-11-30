@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { erpApi } from '@/lib/erp-api';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
-import type { CheckoutPayload, Product, RepairStatus } from '@/types/erp';
+import type { CheckoutPayload, Product, RepairStatus, WalletType } from '@/types/erp';
 
 export const ERP_QUERY_KEYS = {
   products: ['erp', 'products'] as const,
@@ -124,6 +124,7 @@ export function useErpMutations() {
     mutationFn: (
       input: Omit<Product, 'id' | 'created_at' | 'is_active'> & {
         is_active?: boolean;
+        serialNos?: string[];
       }
     ) => erpApi.createProduct(input),
     onSuccess: invalidateAll,
@@ -135,6 +136,11 @@ export function useErpMutations() {
     onSuccess: invalidateAll,
   });
 
+  const deleteProductMutation = useMutation({
+    mutationFn: (id: string) => erpApi.deleteProduct(id),
+    onSuccess: invalidateAll,
+  });
+
   const grnStockInMutation = useMutation({
     mutationFn: (params: {
       productId: string;
@@ -143,6 +149,21 @@ export function useErpMutations() {
       sellingPrice?: number;
       serialNos?: string[];
     }) => erpApi.grnStockIn(params),
+    onSuccess: invalidateAll,
+  });
+
+  const createWalletMutation = useMutation({
+    mutationFn: (input: {
+      provider_name: string;
+      wallet_type: WalletType;
+      current_balance: number;
+      commission_percent: number;
+    }) => erpApi.createWallet(input),
+    onSuccess: invalidateAll,
+  });
+
+  const deleteWalletMutation = useMutation({
+    mutationFn: (id: string) => erpApi.deleteWallet(id),
     onSuccess: invalidateAll,
   });
 
@@ -228,8 +249,8 @@ export function useErpMutations() {
     onSuccess: invalidateAll,
   });
 
-  const resetDemoMutation = useMutation({
-    mutationFn: () => erpApi.resetDemo(),
+  const clearAllLocalDataMutation = useMutation({
+    mutationFn: () => erpApi.clearAllLocalData(),
     onSuccess: invalidateAll,
   });
 
@@ -237,7 +258,10 @@ export function useErpMutations() {
     checkoutMutation,
     createProductMutation,
     updateProductMutation,
+    deleteProductMutation,
     grnStockInMutation,
+    createWalletMutation,
+    deleteWalletMutation,
     topupWalletMutation,
     createCustomerMutation,
     settleCreditMutation,
@@ -247,6 +271,6 @@ export function useErpMutations() {
     addRepairPartMutation,
     createExpenseMutation,
     deleteExpenseMutation,
-    resetDemoMutation,
+    clearAllLocalDataMutation,
   };
 }

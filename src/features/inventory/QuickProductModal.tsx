@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Select,
   SelectContent,
@@ -54,6 +55,7 @@ export function QuickProductModal({
 }) {
   const activeUnit = useBusinessStore((s) => s.activeUnit);
   const { createProductMutation, updateProductMutation } = useErpMutations();
+  const [initialSerialsRaw, setInitialSerialsRaw] = useState('');
 
   const defaultUnit = activeUnit === 'CYBERCORE' ? 'CYBERCORE' : 'EDUFLEX';
 
@@ -84,6 +86,7 @@ export function QuickProductModal({
 
   useEffect(() => {
     if (open) {
+      setInitialSerialsRaw('');
       if (editingProduct) {
         reset({
           business_unit: editingProduct.business_unit,
@@ -152,6 +155,12 @@ export function QuickProductModal({
         });
         notifyToast({ kind: 'success', title: `Updated ${values.name}` });
       } else {
+        const parsedSerials = values.has_serial
+          ? initialSerialsRaw
+              .split(/[\n,]+/)
+              .map((s) => s.trim())
+              .filter((s) => s.length > 0)
+          : [];
         await createProductMutation.mutateAsync({
           business_unit: values.business_unit,
           item_type: values.item_type,
@@ -161,11 +170,17 @@ export function QuickProductModal({
           buying_price: values.buying_price,
           selling_price: values.selling_price,
           wholesale_price: parsedWholesale,
-          stock_qty: values.item_type === 'SERVICE' ? 0 : values.stock_qty,
+          stock_qty:
+            values.item_type === 'SERVICE'
+              ? 0
+              : parsedSerials.length > 0
+              ? parsedSerials.length
+              : values.stock_qty,
           min_stock_alert: values.item_type === 'SERVICE' ? 0 : values.min_stock_alert,
           warranty_months: values.warranty_months,
           has_serial: values.item_type === 'SERVICE' ? false : values.has_serial,
           metadata: {},
+          serialNos: parsedSerials,
         });
         notifyToast({ kind: 'success', title: `Added ${values.name}` });
       }
@@ -279,19 +294,40 @@ export function QuickProductModal({
           )}
 
           {itemType === 'PHYSICAL' && (
-            <div className="flex items-center justify-between rounded-lg border border-border bg-elevated/50 px-3 py-2.5">
-              <div>
-                <p className="text-xs font-semibold text-foreground">
-                  Track IMEI / Serial Numbers
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  Requires selecting specific IN_STOCK serial numbers at POS checkout.
-                </p>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-elevated/50 px-3 py-2.5">
+                <div>
+                  <p className="text-xs font-semibold text-foreground">
+                    Track IMEI / Serial Numbers
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Requires selecting specific IN_STOCK serial numbers at POS checkout.
+                  </p>
+                </div>
+                <Switch
+                  checked={hasSerial}
+                  onCheckedChange={(checked) => setValue('has_serial', checked)}
+                />
               </div>
-              <Switch
-                checked={hasSerial}
-                onCheckedChange={(checked) => setValue('has_serial', checked)}
-              />
+
+              {!editingProduct && hasSerial && (
+                <div>
+                  <Label className="mb-1 block">
+                    Initial IMEI / Serial Numbers (Optional — One per line)
+                  </Label>
+                  <Textarea
+                    rows={3}
+                    value={initialSerialsRaw}
+                    onChange={(e) => setInitialSerialsRaw(e.target.value)}
+                    placeholder={'358912094451001\n358912094451002'}
+                    className="font-mono text-xs"
+                  />
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    If entered, opening stock quantity is automatically set to the number of IMEIs
+                    listed. You can also add serials anytime via GRN.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

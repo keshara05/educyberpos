@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Layers, Printer } from 'lucide-react';
+import { Layers, Plus, Printer } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatLKR } from '@/lib/formatters';
+import { useBusinessStore } from '@/store/useBusinessStore';
 import type { Product } from '@/types/erp';
 
 const QUICK_QTY_PRESETS = [1, 5, 10, 25, 50];
@@ -16,6 +17,7 @@ export function QuickServicePanel({
   onAddService: (service: Product, qty: number) => void;
 }) {
   const [selectedQty, setSelectedQty] = useState<number>(1);
+  const setQuickAddProductOpen = useBusinessStore((s) => s.setQuickAddProductOpen);
 
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-3.5">
@@ -57,9 +59,21 @@ export function QuickServicePanel({
       {/* One-Tap Service Tiles */}
       <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
         {services.length === 0 ? (
-          <p className="col-span-full py-4 text-center text-xs text-muted-foreground">
-            No service items configured. Add a SERVICE product with F2.
-          </p>
+          <div className="col-span-full flex flex-col items-center justify-center rounded-lg border border-dashed border-border py-4 px-3 text-center">
+            <p className="text-xs text-muted-foreground">
+              No service items configured (Photocopy, Printouts, Laminating).
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2 h-7 text-[11px]"
+              onClick={() => setQuickAddProductOpen(true)}
+            >
+              <Plus className="h-3 w-3" />
+              Add Service (F2)
+            </Button>
+          </div>
         ) : (
           services.map((srv) => {
             const marginPerUnit = srv.selling_price - srv.buying_price;
